@@ -32,6 +32,17 @@ tags: ["Spring", "JPA", "트랜잭션", "MySQL", "HikariCP", "Grafana"]
 
 이 주제는 카카오페이 기술 블로그의 [JPA Transactional 잘 알고 쓰고 계신가요?](https://tech.kakaopay.com/post/jpa-transactional-bri/)가 먼저 다뤘습니다. 그 글에서는 피크 QPS 24K 중 `set_option`이 약 14K였다고 해요. readOnly가 해 주는 최적화는 [@Transactional(readOnly = true)는 항상 성능에 좋을까?](https://hstory0208.tistory.com/entry/TransactionalreadOnly-true%EB%8A%94-%EC%96%B4%EB%96%A4-%EC%B5%9C%EC%A0%81%ED%99%94%EA%B0%80-%EC%9D%B4%EB%A4%84%EC%A7%88%EA%B9%8C)이 정리해 두었습니다. 이 글은 두 글의 주장을 코리안쌤 구성에서 하나씩 재 보고, 복제본 라우팅이 있는 환경에서는 왜 카카오페이와 다른 해법을 골라야 했는지를 다룹니다.
 
+배경 개념은 따로 실험해서 정리해 두었습니다. 이 글만으로 막히는 부분이 있으면 먼저 읽어 주세요.
+
+| 개념 | 글 |
+| --- | --- |
+| 영속성 컨텍스트, 스냅샷, 변경 감지, flush 모드 | [readOnly는 Hibernate에게 무엇을 시키는가](/posts/66-jpa-persistence-context-flush/) |
+| 전파 7가지, 물리·논리 트랜잭션, rollback-only | [전파 속성 7가지를 전부 돌려 봤습니다](/posts/67-spring-transaction-propagation/) |
+| autocommit, 세션 상태, 커넥션 풀, 복제본 라우팅, 복제 지연 | [커넥션 하나에 붙은 상태들](/posts/68-jdbc-session-state-routing/) |
+| MVCC, ReadView, undo, 격리 수준 | [InnoDB는 어떻게 생겼는가](/posts/44-mysql-innodb-internals/) |
+| `@Transactional` 프록시와 자기 호출 | [Spring AOP는 왜 자기 호출에서 안 먹는가](/posts/46-spring-aop-proxy-internals/) |
+| OSIV와 지연 로딩 | [목록 하나 부르는데 쿼리가 스물한 개](/posts/09-osiv-batchsize-fetchjoin-paging/) |
+
 ## [문제 상황 분석 - SELECT 하나에 붙는 다섯 문장]
 
 ### general log를 켜 보면
@@ -54,7 +65,7 @@ SELECT 하나를 다섯 문장이 감싸고 있어요. 순서대로 보면 이�
 
 1번은 `DataSourceUtils.prepareConnectionForTransaction()`이, 2번은 `JpaTransactionManager.doBegin()`이 부릅니다. 5번과 6번은 커넥션을 풀에 돌려주기 전에 원래 상태로 되돌리는 호출이에요.
 
-Spring은 트랜잭션을 시작할 때 커넥션의 상태를 바꾸고, 끝날 때 **바꾼 상태를 되돌립니다.** 커넥션은 풀에서 재사용되니까 다음 사람이 readOnly 커넥션을 받으면 안 되거든요. 그래서 readOnly 트랜잭션은 열 때 2번, 닫을 때 3번, 합쳐서 문장 5개를 더 보냅니다. 카카오페이 글이 "6개의 쿼리가 더 날아간다"고 한 것과 같은 현상이에요. (그 글은 SELECT까지 포함해 6개로 셌습니다.)
+Spring은 트랜잭션을 시작할 때 커넥션의 상태를 바꾸고, 끝날 때 **바꾼 상태를 되돌립니다.** 커넥션은 풀에서 재사용되니까 다음 사람이 readOnly 커넥션을 받으면 안 되거든요. 세션 상태와 풀의 관계는 [커넥션 상태 글](/posts/68-jdbc-session-state-routing/)에서 자세히 다뤘습니다. 그래서 readOnly 트랜잭션은 열 때 2번, 닫을 때 3번, 합쳐서 문장 5개를 더 보냅니다. 카카오페이 글이 "6개의 쿼리가 더 날아간다"고 한 것과 같은 현상이에요. (그 글은 SELECT까지 포함해 6개로 셌습니다.)
 
 ### 트랜잭션이 세 개라서 18개
 
@@ -155,7 +166,7 @@ readOnly 트랜잭션이 시작되면 Spring의 `HibernateJpaDialect`가 세션�
 | `@Transactional` + 엔티티 수정 | 5 | **나감** |
 | `readOnly = true` + 엔티티 수정 | 6 | 안 나감 |
 
-readOnly 쪽은 UPDATE가 나가지 않았어요. 문장 수는 오히려 하나 많은데, `SET SESSION TRANSACTION` 두 줄이 붙고 UPDATE 한 줄이 빠졌기 때문입니다. 실수로 엔티티를 바꿔도 저장되지 않으니 **안전장치로서는 확실히 동작**합니다. 스냅샷을 만들지 않아서 엔티티를 많이 읽을 때 메모리도 아낄 수 있어요. 다만 이 효과는 JPA 세션 안에서 일어나는 일이라 DB 문장 수와는 관계가 없습니다.
+readOnly 쪽은 UPDATE가 나가지 않았어요([영속성 컨텍스트 글](/posts/66-jpa-persistence-context-flush/)에서 flush 모드별로 다시 확인했습니다). 문장 수는 오히려 하나 많은데, `SET SESSION TRANSACTION` 두 줄이 붙고 UPDATE 한 줄이 빠졌기 때문입니다. 실수로 엔티티를 바꿔도 저장되지 않으니 **안전장치로서는 확실히 동작**합니다. 스냅샷을 만들지 않아서 엔티티를 많이 읽을 때 메모리도 아낄 수 있어요. 다만 이 효과는 JPA 세션 안에서 일어나는 일이라 DB 문장 수와는 관계가 없습니다.
 
 ### 2. MySQL: 트랜잭션 ID를 받지 않는다?
 
@@ -164,7 +175,7 @@ readOnly 쪽은 UPDATE가 나가지 않았어요. 문장 수는 오히려 하나
 <img src="/diagrams/65/innodb-trx.webp" alt="innodb_trx 결과: READ ONLY 트랜잭션과 일반 트랜잭션 모두 SELECT만 했을 때는 같은 큰 임시 trx_id를 받고, UPDATE를 하면 1915 같은 실제 trx_id를 받는다. READ ONLY 트랜잭션에서 UPDATE를 하면 ERROR 1792" loading="lazy" style="width:100%;height:auto;border-radius:8px" />
 <p class="diagram-note">MySQL 8.0.45. 1번과 2번의 <code>trx_id</code>가 같은 형태의 큰 값(임시 ID)입니다. 실제 ID(1915)는 3번처럼 쓰기를 해야 발급됩니다.</p>
 
-결과는 예상과 달랐습니다. **READ ONLY를 선언하지 않은 일반 트랜잭션도 SELECT만 하면 실제 트랜잭션 ID를 받지 않았어요.** InnoDB는 쓰기나 잠금 읽기(`SELECT … FOR UPDATE`)가 일어나기 전까지 실제 트랜잭션 ID를 발급하지 않습니다. MySQL 매뉴얼의 *Optimizing InnoDB Read-Only Transactions*가 설명하는 동작이고, 3번처럼 UPDATE를 하자 그때 ID 1915가 붙었어요. 그래서 "readOnly여야 트랜잭션 ID를 아낀다"는 설명은 MySQL 8에서는 거의 차이가 없어요.
+결과는 예상과 달랐습니다. **READ ONLY를 선언하지 않은 일반 트랜잭션도 SELECT만 하면 실제 트랜잭션 ID를 받지 않았어요.** InnoDB는 쓰기나 잠금 읽기(`SELECT … FOR UPDATE`)가 일어나기 전까지 실제 트랜잭션 ID를 발급하지 않습니다. MySQL 매뉴얼의 *Optimizing InnoDB Read-Only Transactions*가 설명하는 동작이고, 3번처럼 UPDATE를 하자 그때 ID 1915가 붙었어요. 그래서 "readOnly여야 트랜잭션 ID를 아낀다"는 설명은 MySQL 8에서는 거의 차이가 없어요. 트랜잭션 ID가 MVCC에서 어떻게 쓰이는지는 [InnoDB 글의 MVCC 부분](/posts/44-mysql-innodb-internals/)에 있습니다.
 
 READ ONLY 선언이 확실하게 해 주는 일은 4번입니다. 읽기 전용 트랜잭션 안에서 쓰기를 시도하면 `ERROR 1792`로 막아요. 이것도 성능보다는 **안전장치**에 가깝습니다.
 
@@ -222,11 +233,11 @@ public class RoutingDataSource extends AbstractRoutingDataSource {
 
 **`auto-commit: false`.** Hikari의 `auto-commit: false`와 Hibernate의 `provider_disables_autocommit: true`를 같이 켜는 방법입니다. 풀에서 커넥션을 꺼낼 때부터 autocommit을 꺼 두면 `SET autocommit` 두 줄이 사라집니다. 그런데 트랜잭션 없이 실행된 조회는 커넥션이 반납될 때 Hikari가 `ROLLBACK`을 보내요. autocommit이 꺼진 커넥션에 끝나지 않은 트랜잭션이 남아 있으니까요. 트랜잭션을 줄이려는 목적과 반대로 갑니다. 카카오페이도 이 설정을 검토했지만, 그러면 단건 쓰기에도 트랜잭션이 필요해진다는 이유로 접었다고 해요.
 
-**`LazyConnectionDataSourceProxy`.** 코리안쌤은 라우팅 때문에 이미 이 프록시를 씁니다. 실제 커넥션을 첫 쿼리 시점까지 미루고, 그 사이의 `setAutoCommit`·`setReadOnly` 호출을 기억만 해 둬요. 쿼리를 하나도 안 하는 트랜잭션이면 SET 문도 나가지 않습니다(캐시 히트 4 → 0). 하지만 쿼리를 하나라도 실행하면 기억해 둔 설정을 그대로 적용하니 문장 수는 같아요.
+**`LazyConnectionDataSourceProxy`.** 코리안쌤은 라우팅 때문에 이미 이 프록시를 씁니다. 이 프록시가 없으면 readOnly 트랜잭션도 마스터로 가는데, 그 실험은 [커넥션 상태 글](/posts/68-jdbc-session-state-routing/)에 있어요. 실제 커넥션을 첫 쿼리 시점까지 미루고, 그 사이의 `setAutoCommit`·`setReadOnly` 호출을 기억만 해 둬요. 쿼리를 하나도 안 하는 트랜잭션이면 SET 문도 나가지 않습니다(캐시 히트 4 → 0). 하지만 쿼리를 하나라도 실행하면 기억해 둔 설정을 그대로 적용하니 문장 수는 같아요.
 
 ### readOnly + SUPPORTS: 표시는 서고 트랜잭션은 열리지 않는다
 
-`Propagation.SUPPORTS`는 "바깥에 트랜잭션이 있으면 참여하고, 없으면 트랜잭션 없이 실행"하는 전파 속성입니다. 여기에 `readOnly = true`를 같이 주면 재미있는 일이 생겨요.
+`Propagation.SUPPORTS`는 "바깥에 트랜잭션이 있으면 참여하고, 없으면 트랜잭션 없이 실행"하는 전파 속성입니다. 다른 전파 속성 6개와 함께 [전파 글](/posts/67-spring-transaction-propagation/)에서 모두 실행해 봤어요. 여기에 `readOnly = true`를 같이 주면 재미있는 일이 생겨요.
 
 Spring의 트랜잭션 동기화 기본값은 `SYNCHRONIZATION_ALWAYS`입니다. 실제 트랜잭션이 없는 SUPPORTS 경계에서도 동기화는 켜지고, 이때 **readOnly 표시도 같이 섭니다.** 실험용 앱에서 확인한 값이에요.
 
@@ -322,3 +333,14 @@ MySQL은 A에서 가장 바빴는데 API는 가장 적게 처리했습니다. CP
 readOnly가 주는 이점 중 MySQL 8에서 DB 부하를 줄이는 것은 거의 없었습니다. 변경 감지 생략과 쓰기 차단은 안전장치이고, 트랜잭션 ID는 일반 트랜잭션도 SELECT만 하면 받지 않아요. 코리안쌤에서 readOnly가 꼭 필요한 이유는 **복제본 라우팅 표시**였습니다.
 
 그래서 트랜잭션을 지우는 대신 `readOnly + SUPPORTS`로 표시만 남겼습니다. 문장 수는 18개에서 3개로, 최대 처리량은 4.1배로, DB 왕복 100ms 환경의 응답은 1.9초에서 0.33초로 바뀌었어요. 그 대가로 쿼리 사이의 일관성이 없어지니, 붙일 곳은 단건·단순 조회로 한정했습니다.
+
+## [참고 자료]
+
+- 카카오페이 기술 블로그, [JPA Transactional 잘 알고 쓰고 계신가요?](https://tech.kakaopay.com/post/jpa-transactional-bri/) (부하 테스트 도구는 [카카오페이 성테존 소개](https://tech.kakaopay.com/post/perftest_zone/))
+- [@Transactional(readOnly = true)는 항상 성능에 좋을까?](https://hstory0208.tistory.com/entry/TransactionalreadOnly-true%EB%8A%94-%EC%96%B4%EB%96%A4-%EC%B5%9C%EC%A0%81%ED%99%94%EA%B0%80-%EC%9D%B4%EB%A4%84%EC%A7%88%EA%B9%8C)
+- [Spring Data JPA, Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html): `SimpleJpaRepository`의 기본 readOnly 트랜잭션
+- [Spring Framework, Transaction Propagation](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html)
+- MySQL 8.4 Reference Manual, [Optimizing InnoDB Read-Only Transactions](https://dev.mysql.com/doc/refman/8.4/en/innodb-performance-ro-txn.html)
+- MySQL 8.4 Reference Manual, [InnoDB Transaction Model](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-transaction-model.html), [Phantom Rows](https://dev.mysql.com/doc/refman/8.4/en/innodb-next-key-locking.html)
+- MySQL 8.4 Reference Manual, [The General Query Log](https://dev.mysql.com/doc/refman/8.4/en/query-log.html)
+- MySQL Connector/J, [Performance Extensions](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-performance-extensions.html)
