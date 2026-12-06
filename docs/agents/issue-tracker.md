@@ -2,6 +2,10 @@
 
 Issues and specs for this repo live as markdown files in `.scratch/`.
 
+## Remote trackers
+
+Do not create or modify issues, specs, comments, labels, or statuses in GitHub, GitLab, or Jira through these skills. Use the local markdown files below. Follow any stricter project rule for remote changes.
+
 ## Conventions
 
 - One feature per directory: `.scratch/<feature-slug>/`
@@ -28,7 +32,3 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
-
-## Remote trackers
-
-Never create, edit, or close issues on a remote tracker (GitHub, GitLab, Jira, Linear) from these skills. Work tracked there is managed by humans; write only under `.scratch/`.
