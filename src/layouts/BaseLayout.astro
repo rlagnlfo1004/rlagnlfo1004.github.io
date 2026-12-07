@@ -7,22 +7,25 @@ interface Props {
   title?: string;
   description?: string;
   progress?: boolean;
-  /** 도크에서 현재 위치를 표시할 때 씁니다. */
-  here?: "posts" | "archive" | "about";
+  /** 머리의 내비게이션에서 현재 위치를 표시할 때 씁니다. */
+  here?: "home" | "posts" | "about";
   /** 글 페이지는 og:type 을 article 로 바꿉니다. */
   article?: boolean;
+  /** 공유 미리보기에 쓸 그림. 글 페이지는 그 글의 썸네일을 넘깁니다. 없으면 사이트 기본 그림입니다. */
+  image?: string;
 }
 const {
   title,
   description = SITE_DESCRIPTION,
   progress = false,
-  here = "posts",
+  here = "home",
   article = false,
+  image,
 } = Astro.props;
 
-const pageTitle = title ? `${title} · ${SITE_TITLE}` : SITE_TITLE;
+const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL(OG_IMAGE, Astro.site);
+const ogImage = new URL(image ?? OG_IMAGE, Astro.site);
 ---
 <!doctype html>
 <html lang="ko">
@@ -34,7 +37,7 @@ const ogImage = new URL(OG_IMAGE, Astro.site);
     <link rel="canonical" href={canonical} />
 
     {/* SVG 를 먼저 두고, 못 읽는 브라우저만 PNG 로 떨어지게 합니다.
-        16px 은 막대 5개가 뭉개져서 4개로 줄인 판을 씁니다. */}
+        아이콘은 밝은 파란 면에 흰 막대 넷입니다. */}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" />
     <link rel="icon" href="/favicon-16.png" sizes="16x16" />
@@ -48,9 +51,9 @@ const ogImage = new URL(OG_IMAGE, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={SITE_TITLE} />
+    {!image && <meta property="og:image:width" content="1200" />}
+    {!image && <meta property="og:image:height" content="630" />}
+    <meta property="og:image:alt" content={title ?? SITE_TITLE} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
@@ -68,93 +71,75 @@ const ogImage = new URL(OG_IMAGE, Astro.site);
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
 
-    {/* 테마를 페인트 전에 확정해 깜빡임을 막습니다 */}
+    {/* 테마를 페인트 전에 확정해 깜빡임을 막습니다. 기본은 밝은 화면입니다. 운영체제가
+        어두운 모드여도 따라가지 않고, 토글로 직접 고른 사람에게만 어두운 화면을 줍니다. */}
     <script is:inline>
-      (() => {
-        const saved = localStorage.getItem("theme");
-        const dark = saved ? saved === "dark"
-          : matchMedia("(prefers-color-scheme: dark)").matches;
-        if (dark) document.documentElement.dataset.theme = "dark";
-      })();
+      if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
     </script>
   </head>
 
   <body>
     <a class="skip-link" href="#content">본문으로 건너뛰기</a>
-    {/* 진행바가 있는 글 페이지에만 위 끝 페이드를 깐다. 겹치는 것이 없는 페이지에
-        그림자를 두면 이유 없는 장식이 된다. */}
-    {progress && (
-      <>
-        <div class="scroll-edge" aria-hidden="true"></div>
-        <div class="read-progress"><i id="read-progress"></i></div>
-      </>
-    )}
+    {/* 머리는 화면 위에 붙어 따라온다. 글 페이지에서는 아래 끝 선이 읽기 진행률이 된다. */}
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="brand" href="/" aria-label="김휘래 기술 블로그, 홈으로">
+          <svg class="brand__mark" viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="brand-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5CB0FF"/><stop offset="1" stop-color="#2B7CF6"/></linearGradient></defs>
+            <rect width="64" height="64" rx="15" fill="url(#brand-g)"/>
+            <rect x="11" y="36" width="6" height="16" rx="3" fill="#FFFFFF"/>
+            <rect x="23" y="27" width="6" height="25" rx="3" fill="#FFFFFF"/>
+            <rect x="35" y="12" width="6" height="40" rx="3" class="brand__peak" fill="#FFE45C"/>
+            <rect x="47" y="32" width="6" height="20" rx="3" fill="#FFFFFF"/>
+          </svg>
+          <span>김휘래 기술 블로그</span>
+        </a>
 
-    {/* 이동 수단은 화면 왼쪽 끝에 아이콘 한 줄로만 붙인다. 본문 폭은 건드리지 않는다. */}
-    <nav class="dock" aria-label="사이트">
-      <a class="dock__item" href="/" aria-current={here === "posts" ? "page" : undefined}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 3.5h8.5L19 8v12.5H6z" />
-          <path d="M14 3.5V8h5" />
-          <path d="M9 12.5h6M9 16h4" />
-        </svg>
-        <span class="dock__label">글</span>
-      </a>
+        <nav class="site-nav" aria-label="사이트">
+          <a href="/" aria-current={here === "home" ? "page" : undefined}>홈</a>
+          <a href="/archive/" aria-current={here === "posts" ? "page" : undefined}>글</a>
+          <a href="/about/" aria-current={here === "about" ? "page" : undefined}>소개</a>
+        </nav>
 
-      <a class="dock__item" href="/archive/" aria-current={here === "archive" ? "page" : undefined}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 4.5h16v4H4z" />
-          <path d="M5.5 8.5v11h13v-11" />
-          <path d="M10 12.5h4" />
-        </svg>
-        <span class="dock__label">아카이브</span>
-      </a>
-
-      <a class="dock__item" href="/about/" aria-current={here === "about" ? "page" : undefined}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="8.5" r="3.5" />
-          <path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" />
-        </svg>
-        <span class="dock__label">소개</span>
-      </a>
-
-      <a class="dock__item" href="https://github.com/rlagnlfo1004" rel="me noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="dock__glyph">
-          <path d="M12 2.2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85l-.01 2.75c0 .26.18.58.69.48A10 10 0 0 0 12 2.2z" />
-        </svg>
-        <span class="dock__label">GitHub</span>
-      </a>
-
-      <a class="dock__item" href="mailto:hramst0618@gmail.com">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 6h17v12h-17z" />
-          <path d="m3.5 7 8.5 6.5L20.5 7" />
-        </svg>
-        <span class="dock__label">이메일</span>
-      </a>
-
-      <span class="dock__rule" aria-hidden="true"></span>
-
-      <button class="dock__item" id="theme-toggle" type="button" aria-label="테마 전환">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20 14.2A8 8 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2z" />
-        </svg>
-        <span class="dock__label">테마</span>
-      </button>
-    </nav>
+        <div class="site-tools">
+          <a class="icon-btn icon-btn--github" href="https://github.com/rlagnlfo1004" rel="me noopener" aria-label="GitHub">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon-btn__glyph">
+              <path d="M12 2.2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85l-.01 2.75c0 .26.18.58.69.48A10 10 0 0 0 12 2.2z" />
+            </svg>
+          </a>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="테마 전환" title="테마 전환 (D)">
+            <svg class="icon-btn__moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.2A8 8 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2z" />
+            </svg>
+            <svg class="icon-btn__sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      {progress && <div class="read-progress" aria-hidden="true"><i id="read-progress"></i></div>}
+    </header>
 
     <div class="app">
-      <div class="app__body">
-        <slot />
+      <slot />
 
-        <footer class="site-footer">
-          <span>© {new Date().getFullYear()} 김휘래</span>
-          {/* GitHub 과 이메일은 레일에 있으니 여기엔 티스토리만 남깁니다. */}
-          <span class="site-footer__links">
-            <a href="https://rlagnlfo1004.tistory.com" rel="noopener">Tistory</a>
-          </span>
-        </footer>
-      </div>
+      <footer class="site-footer">
+        <div class="site-footer__inner">
+          <div class="site-footer__contact">
+            <p>글에 틀린 곳이 있거나 같이 이야기할 일이 있으면 메일을 보내 주세요.</p>
+            <a class="site-footer__mail" href="mailto:hramst0618@gmail.com">hramst0618@gmail.com</a>
+          </div>
+          <div class="site-footer__meta">
+            <span>© {new Date().getFullYear()} 김휘래</span>
+            <span class="site-footer__links">
+              <a href="https://github.com/rlagnlfo1004" rel="me noopener">GitHub</a>
+              <a href="https://rlagnlfo1004.tistory.com" rel="noopener">Tistory</a>
+              <a href="/sitemap-index.xml">Sitemap</a>
+            </span>
+          </div>
+        </div>
+      </footer>
     </div>
 
     <script>
@@ -182,20 +167,19 @@ const ogImage = new URL(OG_IMAGE, Astro.site);
         if (e.key === "d" || e.key === "D" || e.key === "ㅇ") toggle();
       });
 
-      // 읽기 진행률 + 위 끝 페이드 켜는 시점
+      // 스크롤이 시작되면 머리 아래에 선을 긋고, 글 페이지에서는 읽기 진행률도 채운다.
       const bar = document.getElementById("read-progress");
-      if (bar) {
-        const update = () => {
+      const update = () => {
+        if (scrollY > 8) root.dataset.scrolled = "";
+        else delete root.dataset.scrolled;
+        if (bar) {
           const max = document.documentElement.scrollHeight - innerHeight;
-          bar.style.width = max > 0 ? `${Math.min(100, (scrollY / max) * 100)}%` : "0%";
-          // 맨 위에서는 겹치는 것이 없으니 페이드를 끈다 (global.css 의 .scroll-edge)
-          if (scrollY > 24) root.dataset.scrolled = "";
-          else delete root.dataset.scrolled;
-        };
-        addEventListener("scroll", update, { passive: true });
-        addEventListener("resize", update);
-        update();
-      }
+          bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+        }
+      };
+      addEventListener("scroll", update, { passive: true });
+      addEventListener("resize", update);
+      update();
 
       // 코드 블록: 언어 라벨 + 복사 버튼 + 줄 번호
       document.querySelectorAll<HTMLPreElement>("pre.astro-code").forEach((pre) => {

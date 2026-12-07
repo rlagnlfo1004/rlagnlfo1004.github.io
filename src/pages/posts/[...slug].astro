@@ -1,4 +1,5 @@
 ---
+import { thumbOf } from "../../data/thumbs";
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import PostLayout from "../../layouts/PostLayout.astro";
 
@@ -11,22 +12,23 @@ export async function getStaticPaths() {
     params: { slug: post.id },
     props: {
       post,
-      prev: posts[i - 1] && { slug: posts[i - 1].id, title: posts[i - 1].data.title },
-      next: posts[i + 1] && { slug: posts[i + 1].id, title: posts[i + 1].data.title },
+      prev: posts[i - 1] && { slug: posts[i - 1].id, title: posts[i - 1].data.title, thumb: thumbOf(posts[i - 1]) },
+      next: posts[i + 1] && { slug: posts[i + 1].id, title: posts[i + 1].data.title, thumb: thumbOf(posts[i + 1]) },
     },
   }));
 }
 
 type Props = {
   post: CollectionEntry<"posts">;
-  prev?: { slug: string; title: string };
-  next?: { slug: string; title: string };
+  prev?: { slug: string; title: string; thumb?: string };
+  next?: { slug: string; title: string; thumb?: string };
 };
 
 const { post, prev, next } = Astro.props;
 const { Content, headings, remarkPluginFrontmatter } = await render(post);
 ---
 <PostLayout
+  image={thumbOf(post)}
   title={post.data.title}
   description={post.data.description}
   project={post.data.project}
@@ -37,6 +39,7 @@ const { Content, headings, remarkPluginFrontmatter } = await render(post);
   metrics={post.data.metrics}
   prev={prev}
   next={next}
+  transitionName={`p-${post.id}`}
 >
   <Content />
 </PostLayout>

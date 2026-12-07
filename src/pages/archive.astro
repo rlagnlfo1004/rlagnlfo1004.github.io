@@ -1,124 +1,330 @@
 ---
 import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import PostCard from "../components/PostCard.astro";
+import { PROJECT_ORDER } from "../data/work";
+import { CATEGORIES, OTHER, categoryOf } from "../data/categories";
+import { thumbOf } from "../data/thumbs";
+import { CORE } from "../data/core";
 
 const posts = (await getCollection("posts", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 
-const order = ["코리안쌤", "레인보우TV", "아주이벤트", "메일상자", "아올다 클라우드", "선착순예매", "공통", "회고"];
-
 const projectCounts = new Map<string, number>();
 posts.forEach((p) => projectCounts.set(p.data.project, (projectCounts.get(p.data.project) ?? 0) + 1));
-const projects = order
-  .filter((p) => projectCounts.has(p))
-  .map((p) => ({ name: p, count: projectCounts.get(p)! }))
-  .sort((a, b) => b.count - a.count);
+// 순서표에 없는 프로젝트가 새로 생겨도 필터에서 빠지지 않게 뒤에 붙입니다.
+const projects = [
+  ...PROJECT_ORDER.filter((p) => projectCounts.has(p)),
+  ...[...projectCounts.keys()].filter((p) => !PROJECT_ORDER.includes(p)),
+].map((p) => ({ name: p, count: projectCounts.get(p)! }));
 
 const tagCounts = new Map<string, number>();
 posts.forEach((p) => p.data.tags.forEach((t) => tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1)));
-const tags = [...tagCounts.entries()]
-  .map(([name, count]) => ({ name, count }))
-  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
 
-// 연도별로 묶어서 전체를 한 화면에 늘어놓습니다.
-const years = [...new Set(posts.map((p) => p.data.date.getFullYear()))].sort((a, b) => b - a);
-const fmt = (d: Date) => d.toLocaleDateString("ko-KR", { month: "2-digit", day: "2-digit" });
+// 썸네일에 적을 말. 같은 주제의 카드가 전부 "Redis"가 되지 않게, 그 글의 태그 가운데
+// 전체에서 가장 드물게 쓰인 것을 고른다. 횟수가 같으면 앞에 적힌 태그가 이긴다.
+const GENERIC = new Set(["CS", "면접", "회고"]);
+const labelOf = (p: (typeof posts)[number]) => {
+  const pool = p.data.tags.filter((t) => !GENERIC.has(t));
+  const pick = [...pool].sort((x, y) => tagCounts.get(x)! - tagCounts.get(y)!)[0];
+  return pick ?? p.data.tags[0] ?? p.data.project;
+};
+
+// 주제마다 글을 모은다. 글이 하나도 없는 주제는 보이지 않는다.
+const groups = [...CATEGORIES, OTHER]
+  .map((c) => ({ ...c, items: posts.filter((p) => categoryOf(p.id).id === c.id) }))
+  .filter((g) => g.items.length > 0);
+
+const core = CORE.map((c) => ({ ...c, post: posts.find((p) => p.id === c.id)! }));
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const md = (d: Date) => `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+const ymd = (d: Date) => `${d.getFullYear()}.${md(d)}`;
 ---
 <BaseLayout
-  here="archive"
-  title="아카이브"
-  description={`프로젝트 ${projects.length}개, 태그 ${tags.length}개, 글 ${posts.length}편을 한곳에 모았습니다.`}
+  here="posts"
+  title="글"
+  description={`직접 만들고 운영하면서 내린 결정과 그 근거를 적은 글 ${posts.length}편을 최신순과 주제별로 모았습니다.`}
 >
-  <main id="content" class="app__main">
-      <h1 class="page-title">아카이브</h1>
+  <main id="content" class="wrap page">
+    <header class="page__head page__head--split">
+      <h1 class="page-title">Writing<sup aria-hidden="true">{posts.length}</sup></h1>
       <p class="page-lead">
-        프로젝트 {projects.length}개, 태그 {tags.length}개, 글 {posts.length}편.
+        직접 만들고 운영하면서 내린 결정과 그 근거를 적은 글 {posts.length}편입니다.
+        최신순으로 훑거나 주제별로 묶어서 볼 수 있습니다.
       </p>
+    </header>
 
-      <section class="section">
-        <div class="section__head"><h2>프로젝트</h2><span>글 수 순</span></div>
-        <div class="tiles">
-          {projects.map((p) => (
-            <a class="tile" href={`/?project=${encodeURIComponent(p.name)}`}>
-              <span>{p.name}</span>
-              <b class="tnum">{p.count}</b>
-            </a>
-          ))}
+    {/* 대표 글 세 편. 그림은 각 글의 본문에 있는 것을 그대로 쓴다. 가운데 카드가 지금 글이고
+        양옆에 이웃 카드가 걸쳐 보인다. 끝에서 끝으로 이어지도록 앞뒤에 사본을 한 장씩 둔다. */}
+    <section class="fc" aria-label="대표 글" aria-roledescription="carousel">
+      <div class="fc__view" id="fc-view">
+        <button type="button" class="fc__arrow fc__arrow--prev" id="fc-prev" aria-label="이전 대표 글">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg>
+        </button>
+        <button type="button" class="fc__arrow fc__arrow--next" id="fc-next" aria-label="다음 대표 글">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+        </button>
+        <div class="fc__track" id="fc-track">
+          {[core[core.length - 1], ...core, core[0]].map((c, i) => {
+            const clone = i === 0 || i === core.length + 1;
+            const no = ((i - 1 + core.length) % core.length) + 1;
+            return (
+              <a
+                class="fc__slide"
+                href={`/posts/${c.post.id}/`}
+                aria-hidden={clone ? "true" : undefined}
+                tabindex={clone ? -1 : undefined}
+              >
+                <span class="fc__media" style={`--fc-bg:${c.bg};--fc-fit:${c.fit}`}>
+                  <img src={c.image} alt={clone ? "" : c.alt} loading={i === 1 ? "eager" : "lazy"} decoding="async" draggable="false" />
+                </span>
+                <span class="fc__text">
+                  <span class="fc__top">
+                    <span class="fc__tag">대표 글</span>
+                    <span class="fc__count tnum"><b>{no}</b> / {core.length}</span>
+                  </span>
+                  <span class="fc__meta">
+                    <b>{c.post.data.project}</b>
+                    <time class="tnum" datetime={c.post.data.date.toISOString()}>{ymd(c.post.data.date)}</time>
+                  </span>
+                  <strong>{c.post.data.title}</strong>
+                  <span class="fc__desc">{c.post.data.description}</span>
+                  <span class="fc__more">
+                    글 읽기
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  </span>
+                </span>
+              </a>
+            );
+          })}
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="section">
-        <div class="section__head"><h2>태그</h2><span>{tags.length}개</span></div>
-        <div class="tag-cloud">
-          {tags.map((t) => (
-            <span class="tag-chip" data-tag={t.name}>{t.name} <b class="tnum">{t.count}</b></span>
-          ))}
-        </div>
-        <p class="list-note">태그를 누르면 아래 목록이 그 태그의 글만 남습니다.</p>
-      </section>
+    <div class="toolbar">
+      <div class="view-switch" role="group" aria-label="보는 방식">
+        <button type="button" data-view="all" aria-pressed="true">전체 글</button>
+        <button type="button" data-view="topic" aria-pressed="false">주제별</button>
+      </div>
+      <label class="search">
+        <span class="sr-only">제목, 설명, 태그에서 찾기</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+        <input type="search" id="archive-search" placeholder="제목, 설명, 태그에서 찾기" autocomplete="off" />
+      </label>
+    </div>
 
-      <section class="section">
-        <div class="section__head"><h2>전체 글</h2><span id="archive-count">{posts.length}편</span></div>
-        {years.map((year) => (
-          <div class="year">
-            <h3 class="year__label tnum">{year}</h3>
-            <div class="post-list">
-              {posts
-                .filter((p) => p.data.date.getFullYear() === year)
-                .map((post) => (
-                  <article
-                    class="post-row"
-                    data-project={post.data.project}
-                    data-tags={post.data.tags.join("|")}
-                  >
-                    <div>
-                      <h3><a href={`/posts/${post.id}/`}>{post.data.title}</a></h3>
-                      <p>{post.data.description}</p>
-                    </div>
-                    <div class="post-row__rail">
-                      <b>{post.data.project}</b>
-                      <time class="tnum" datetime={post.data.date.toISOString()}>{fmt(post.data.date)}</time>
-                    </div>
-                  </article>
-                ))}
-            </div>
-          </div>
+    <div class="filter-bar" role="group" aria-label="프로젝트로 거르기">
+      <button type="button" data-project="all" aria-pressed="true">전체 <b class="tnum">{posts.length}</b></button>
+      {projects.map((p) => (
+        <button type="button" data-project={p.name} aria-pressed="false">
+          {p.name} <b class="tnum">{p.count}</b>
+        </button>
+      ))}
+    </div>
+
+    <p class="list-status" id="list-status" aria-live="polite" hidden>
+      <span id="archive-count"></span>
+      <button type="button" id="filter-reset">필터 지우기</button>
+    </p>
+
+    {/* 전체 글: 최신순 목록. 줄마다 작은 썸네일이 붙고 오른쪽에 그 글의 주제가 색으로 붙는다. */}
+    <div class="items" id="view-all">
+      {posts.map((post) => (
+        <a
+          class="item"
+          href={`/posts/${post.id}/`}
+          data-project={post.data.project}
+          data-tags={post.data.tags.join("|")}
+          data-text={[post.data.title, post.data.description, post.data.project, categoryOf(post.id).name, ...post.data.tags].join(" ").toLowerCase()}
+        >
+          <span class="item__thumb" aria-hidden="true">
+            <img src={thumbOf(post)} alt="" loading="lazy" decoding="async" />
+          </span>
+          <span class="item__body">
+            <span class="item__project">{post.data.project}</span>
+            <strong>{post.data.title}</strong>
+            <span class="item__desc">{post.data.description}</span>
+            <time class="tnum" datetime={post.data.date.toISOString()}>{ymd(post.data.date)}</time>
+          </span>
+        </a>
+      ))}
+    </div>
+
+    {/* 주제별: 주제마다 썸네일 카드로 묶는다. */}
+    <div id="view-topic" hidden>
+      <nav class="cat-nav" aria-label="주제로 가기">
+        {groups.map((g) => (
+          <a href={`#cat-${g.id}`} style={`--hue:${g.hue}`}>{g.name} <b class="tnum">{g.items.length}</b></a>
         ))}
-      </section>
+      </nav>
+      {groups.map((g) => (
+        <section class="cat" id={`cat-${g.id}`} style={`--hue:${g.hue}`} aria-labelledby={`cat-${g.id}-title`}>
+          <header class="cat__head">
+            <h2 id={`cat-${g.id}-title`}>{g.name}</h2>
+            <span class="tnum">{g.items.length}편</span>
+          </header>
+          <div class="cards">
+            {g.items.map((post) => <PostCard post={post} hue={g.hue} label={labelOf(post)} image={thumbOf(post)} />)}
+          </div>
+        </section>
+      ))}
+    </div>
+
+    <p class="list-empty" id="archive-empty" hidden>
+      이 조건에 맞는 글이 없습니다. 찾는 말을 줄이거나 프로젝트 필터를 풀어 보세요.
+    </p>
   </main>
 </BaseLayout>
 
 <script>
-  const chips = [...document.querySelectorAll<HTMLElement>("[data-tag]")];
-  const rows = [...document.querySelectorAll<HTMLElement>(".post-row")];
-  const countEl = document.getElementById("archive-count");
-  let active: string | null = null;
+  // ── 대표 글 캐러셀 ──
+  // 트랙에는 [마지막 사본, 1, 2, 3, 첫째 사본] 순서로 카드가 있다. 사본까지 미끄러진 뒤에는
+  // 움직임 없이 진짜 카드 자리로 옮겨 놓아서, 끝없이 한 방향으로 넘길 수 있다.
+  const fc = document.querySelector<HTMLElement>(".fc")!;
+  const fcView = document.getElementById("fc-view")!;
+  const fcTrack = document.getElementById("fc-track")!;
+  const fcSlides = [...fcTrack.querySelectorAll<HTMLElement>(".fc__slide")];
+  const real = fcSlides.length - 2;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let pos = 1;
+
+  const place = (animate: boolean) => {
+    const el = fcSlides[pos];
+    const x = fcView.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2);
+    // 움직임 없이 옮길 때는 카드의 밝기 전환까지 함께 꺼야 깜빡이지 않는다
+    fc.classList.toggle("is-jump", !animate || calm);
+    fcTrack.style.transform = `translate3d(${Math.round(x)}px, 0, 0)`;
+    fcSlides.forEach((s, i) => s.classList.toggle("is-on", i === pos));
+    if (!animate) void fcTrack.offsetWidth; // 옮긴 자리를 확정한 뒤에 다음 움직임을 시작한다
+  };
+  // 사본 위에 서 있으면 같은 글의 진짜 카드로 소리 없이 옮긴다
+  const settle = () => {
+    if (pos === 0) pos = real;
+    else if (pos === real + 1) pos = 1;
+    else return;
+    place(false);
+  };
+  const go = (to: number) => {
+    settle(); // 넘어가는 도중에 또 눌러도 끝에서 막히지 않게 먼저 자리를 바로잡는다
+    pos = Math.max(0, Math.min(real + 1, to));
+    place(true);
+    if (calm) settle();
+  };
+  fcTrack.addEventListener("transitionend", (e) => {
+    if (e.target === fcTrack && e.propertyName === "transform") settle();
+  });
+  document.getElementById("fc-prev")!.addEventListener("click", () => go(pos - 1));
+  document.getElementById("fc-next")!.addEventListener("click", () => go(pos + 1));
+  // 옆에 걸쳐 보이는 카드를 누르면 그 글로 가지 않고, 그 카드를 가운데로 데려온다.
+  fcSlides.forEach((s, i) =>
+    s.addEventListener("click", (e) => {
+      if (i === pos) return;
+      e.preventDefault();
+      go(pos + (i > pos ? 1 : -1));
+    })
+  );
+  // 손가락으로 밀기
+  let startX = 0;
+  fcView.addEventListener("touchstart", (e) => (startX = e.touches[0].clientX), { passive: true });
+  fcView.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 40) go(pos + (dx < 0 ? 1 : -1));
+  });
+  addEventListener("resize", () => place(false));
+  place(false);
+  // 7초마다 다음 글로 넘어간다. 손이나 초점이 올라가 있으면 멈추고, 움직임 줄이기를 켠
+  // 사람에게는 저절로 넘기지 않는다.
+  let held = false;
+  ["pointerenter", "focusin"].forEach((e) => fc.addEventListener(e, () => (held = true)));
+  ["pointerleave", "focusout"].forEach((e) => fc.addEventListener(e, () => (held = false)));
+  if (!calm) {
+    setInterval(() => {
+      if (!held && !document.hidden) go(pos + 1);
+    }, 7000);
+  }
+
+  // ── 보기 전환과 필터 ──
+  const projectBtns = [...document.querySelectorAll<HTMLButtonElement>(".filter-bar [data-project]")];
+  const viewBtns = [...document.querySelectorAll<HTMLButtonElement>(".view-switch [data-view]")];
+  const views = {
+    all: document.getElementById("view-all")!,
+    topic: document.getElementById("view-topic")!,
+  };
+  const items = [...document.querySelectorAll<HTMLElement>(".item, .post-card")];
+  const statusEl = document.getElementById("list-status")!;
+  const countEl = document.getElementById("archive-count")!;
+  const resetEl = document.getElementById("filter-reset")!;
+  const emptyEl = document.getElementById("archive-empty")!;
+  const searchEl = document.getElementById("archive-search") as HTMLInputElement;
+
+  const params = new URLSearchParams(location.search);
+  let project = params.get("project") ?? "all";
+  // 태그는 글 아래의 태그 링크(?tag=)로만 들어온다. 이 페이지에는 태그 목록을 두지 않는다.
+  let tag: string | null = params.get("tag");
+  let view: "all" | "topic" = params.get("view") === "topic" ? "topic" : "all";
+  let query = "";
+  if (!projectBtns.some((b) => b.dataset.project === project)) project = "all";
+  if (tag && !items.some((el) => (el.dataset.tags ?? "").split("|").includes(tag!))) tag = null;
 
   function apply() {
     let shown = 0;
-    rows.forEach((row) => {
-      const tags = (row.dataset.tags ?? "").split("|");
-      const match = active === null || tags.includes(active);
-      row.hidden = !match;
-      row.classList.remove("is-last");
-      if (match) shown++;
-    });
-    rows.filter((r) => !r.hidden).at(-1)?.classList.add("is-last");
-
-    // 글이 하나도 없는 연도 묶음은 제목까지 감춘다.
-    document.querySelectorAll<HTMLElement>(".year").forEach((y) => {
-      y.hidden = !y.querySelector<HTMLElement>(".post-row:not([hidden])");
+    items.forEach((el) => {
+      const okProject = project === "all" || el.dataset.project === project;
+      const okTag = tag === null || (el.dataset.tags ?? "").split("|").includes(tag);
+      const okQuery = query === "" || (el.dataset.text ?? "").includes(query);
+      el.hidden = !(okProject && okTag && okQuery);
+      if (!el.hidden && views[view].contains(el)) shown++;
     });
 
-    if (countEl) countEl.textContent = active ? `${active} ${shown}편` : `${rows.length}편`;
+    // 글이 하나도 남지 않은 주제는 제목까지 감춘다.
+    document.querySelectorAll<HTMLElement>(".cat").forEach((c) => {
+      c.hidden = !c.querySelector(".post-card:not([hidden])");
+    });
+
+    views.all.hidden = view !== "all";
+    views.topic.hidden = view !== "topic";
+    viewBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    projectBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.project === project)));
+
+    const filtered = project !== "all" || tag !== null || query !== "";
+    const label = [project !== "all" ? project : null, tag, query ? `"${query}"` : null].filter(Boolean).join(", ");
+    statusEl.hidden = !filtered;
+    countEl.textContent = `${label} ${shown}편`;
+    emptyEl.hidden = shown > 0;
+
+    const next = new URLSearchParams();
+    if (view === "topic") next.set("view", "topic");
+    if (project !== "all") next.set("project", project);
+    if (tag) next.set("tag", tag);
+    const qs = next.toString();
+    history.replaceState(null, "", (qs ? `?${qs}` : location.pathname) + location.hash);
   }
 
-  chips.forEach((chip) =>
-    chip.addEventListener("click", () => {
-      active = active === chip.dataset.tag ? null : chip.dataset.tag!;
-      chips.forEach((c) => c.toggleAttribute("aria-current", c.dataset.tag === active));
+  viewBtns.forEach((b) =>
+    b.addEventListener("click", () => {
+      view = b.dataset.view as "all" | "topic";
       apply();
     })
   );
+  projectBtns.forEach((b) =>
+    b.addEventListener("click", () => {
+      project = b.dataset.project!;
+      apply();
+    })
+  );
+  searchEl.addEventListener("input", () => {
+    query = searchEl.value.trim().toLowerCase();
+    apply();
+  });
+  resetEl.addEventListener("click", () => {
+    project = "all";
+    tag = null;
+    query = "";
+    searchEl.value = "";
+    apply();
+  });
+
+  apply();
 </script>

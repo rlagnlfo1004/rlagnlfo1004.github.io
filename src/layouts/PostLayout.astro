@@ -12,30 +12,33 @@ interface Props {
   headings: MarkdownHeading[];
   tags?: string[];
   metrics?: { label: string; value: string }[];
-  prev?: { slug: string; title: string };
-  next?: { slug: string; title: string };
+  prev?: { slug: string; title: string; thumb?: string };
+  next?: { slug: string; title: string; thumb?: string };
+  /** 목록의 제목과 이어 붙일 view-transition-name */
+  transitionName?: string;
+  /** 공유 미리보기에 쓸 썸네일 */
+  image?: string;
 }
 
 const {
   title, description, project, date, readingMinutes, headings,
-  tags = [], metrics = [], prev, next,
+  tags = [], metrics = [], prev, next, transitionName, image,
 } = Astro.props;
 
-const dateText = date.toLocaleDateString("ko-KR", {
-  year: "numeric", month: "2-digit", day: "2-digit",
-});
+const pad = (n: number) => String(n).padStart(2, "0");
+const dateText = `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`;
 ---
-<BaseLayout title={title} description={description} progress article here="posts">
-  <div class="app__main app__main--post">
+<BaseLayout title={title} description={description} image={image} progress article here="posts">
+  <div class="post-shell">
     <main id="content">
       <article>
         <div class="post-meta">
-          <span class="chip">{project}</span>
+          <a class="chip" href={`/archive/?project=${encodeURIComponent(project)}`}>{project}</a>
           <time class="tnum" datetime={date.toISOString()}>{dateText}</time>
-          {readingMinutes && <><span>·</span><span>읽는 데 {readingMinutes}분</span></>}
+          {readingMinutes && <span>읽는 데 {readingMinutes}분</span>}
         </div>
 
-        <h1 class="post-title">{title}</h1>
+        <h1 class="post-title" style={transitionName && `view-transition-name: ${transitionName}`}>{title}</h1>
         <p class="post-lead">{description}</p>
 
         {metrics.length > 0 && (
@@ -49,24 +52,32 @@ const dateText = date.toLocaleDateString("ko-KR", {
         <div class="prose">
           <slot />
         </div>
+
+        {tags.length > 0 && (
+          <div class="post-tags" aria-label="태그">
+            {tags.map((t) => <a href={`/archive/?tag=${encodeURIComponent(t)}`}>{t}</a>)}
+          </div>
+        )}
       </article>
 
       {(prev || next) && (
-        <nav class="post-nav">
-          {prev && (
+        <nav class="post-nav" aria-label="이전 글과 다음 글">
+          {prev ? (
             <a href={`/posts/${prev.slug}/`}>
-              <span>← 이전 글</span><b>{prev.title}</b>
+              {prev.thumb && <img src={prev.thumb} alt="" loading="lazy" decoding="async" />}
+              <span class="post-nav__text"><span>이전 글</span><b>{prev.title}</b></span>
             </a>
-          )}
+          ) : <span></span>}
           {next && (
             <a class="post-nav__next" href={`/posts/${next.slug}/`}>
-              <span>다음 글 →</span><b>{next.title}</b>
+              {next.thumb && <img src={next.thumb} alt="" loading="lazy" decoding="async" />}
+              <span class="post-nav__text"><span>다음 글</span><b>{next.title}</b></span>
             </a>
           )}
         </nav>
       )}
     </main>
 
-    <TableOfContents headings={headings} tags={tags} />
+    <TableOfContents headings={headings} />
   </div>
 </BaseLayout>
