@@ -85,33 +85,6 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  --bg:         #0E1013;
-  --surface:    #16181A;
-  --sunk:       #1D2024;
-  --ink:        #F4F5F7;
-  --ink-2:      #A8ADB5;
-  --ink-3:      #6C727C;
-  --rule:       rgba(244, 245, 247, 0.12);
-  --rule-soft:  rgba(244, 245, 247, 0.07);
-  --clay:       #4593FC;
-  --clay-text:  #6BA6FD;  /* 7.71:1 */
-  --clay-soft:  #16243B;
-  --mark:       #3D3620;
-  --code-bg:    #14171A;
-
-  /* 어두운 바탕에서는 흰 선을 그대로 쓰면 테가 튄다. 많이 낮추고, 그림자는 더 깊게. */
-  --lip:        rgba(255, 255, 255, 0.16);
-  --cast:       rgba(0, 0, 0, 0.6);
-
-  --raise:      #262A30;
-  --on-accent:  #0E1013;
-  --block:      #4593FC;
-  --on-block:   #0B0D10;  /* 6.6:1 */
-
-  color-scheme: dark;
-}
-
 /* ── base ───────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -314,10 +287,6 @@ mark { background: var(--mark); color: var(--ink); padding: 1px 3px; border-radi
   stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }
 .icon-btn svg.icon-btn__glyph { fill: currentColor; stroke: none; }
-/* 버튼은 누르면 갈 곳을 보여 준다. 밝을 때는 달, 어두울 때는 해. */
-.icon-btn__sun { display: none; }
-:root[data-theme="dark"] .icon-btn__sun { display: block; }
-:root[data-theme="dark"] .icon-btn__moon { display: none; }
 
 /* 글 페이지에서는 머리의 아래 끝 선이 읽기 진행률이 된다. 폭을 바꾸면 매 스크롤마다
    레이아웃을 다시 잡으므로 scaleX 로 늘린다. */
@@ -793,14 +762,6 @@ mark { background: var(--mark); color: var(--ink); padding: 1px 3px; border-radi
   text-decoration: var(--shiki-light-text-decoration);
 }
 
-:root[data-theme="dark"] .astro-code,
-:root[data-theme="dark"] .astro-code span {
-  color: var(--shiki-dark);
-  font-style: var(--shiki-dark-font-style);
-  font-weight: var(--shiki-dark-font-weight);
-  text-decoration: var(--shiki-dark-text-decoration);
-}
-
 /* ── table of contents ──────────────────────────────────── */
 .toc {
   /* 자기 칸의 오른쪽 끝에 붙는다. 칸이 남는 공간을 먹으므로 곧 화면 오른쪽 끝이다. */
@@ -1173,7 +1134,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
 .item__body strong { font-size: var(--t-lg); font-weight: 700; line-height: 1.45; letter-spacing: var(--track-body); text-wrap: pretty; transition: color 140ms; }
 .item:hover .item__body strong { color: var(--clay-text); }
 .item__meta { display: flex; gap: 8px; font-size: var(--t-xs); color: var(--ink-3); }
-:root[data-theme="dark"] .item__thumb:not(.item__thumb--img) { background: oklch(0.27 0.04 var(--hue)); color: oklch(0.84 0.09 var(--hue)); }
 @media (max-width: 720px) {
   .item { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.875rem; }
   .item .post-row__cat { display: none; }
@@ -1184,7 +1144,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
   font-size: var(--t-xs); font-weight: 700;
   color: oklch(0.42 0.11 var(--hue)); background: oklch(0.96 0.028 var(--hue));
 }
-:root[data-theme="dark"] .post-row__cat { background: oklch(0.27 0.04 var(--hue)); color: oklch(0.84 0.09 var(--hue)); }
 
 /* ── 글 페이지: 주제별 썸네일 ────────────────────────────── */
 /* 주제마다 색상각 하나를 갖는다. 썸네일의 바탕과 글자는 그 각도에서 밝기만 달리해 만든다. */
@@ -1251,10 +1210,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
 }
 .post-card:hover h3 { color: var(--clay-text); }
 .post-card__meta { display: flex; gap: 8px; margin-top: auto; padding-top: 0.25rem; font-size: var(--t-xs); color: var(--ink-3); }
-:root[data-theme="dark"] .post-card__thumb { background: oklch(0.27 0.04 var(--hue)); color: oklch(0.84 0.09 var(--hue)); }
-:root[data-theme="dark"] .post-card:hover .post-card__thumb { background: oklch(0.31 0.055 var(--hue)); }
-:root[data-theme="dark"] .cat-nav a { background: oklch(0.27 0.04 var(--hue)); color: oklch(0.84 0.09 var(--hue)); }
-:root[data-theme="dark"] .cat-nav a:hover { background: oklch(0.31 0.055 var(--hue)); }
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .post-card, .item__thumb { transition: none; } .post-card:hover, .item:hover .item__thumb { transform: none; } }
@@ -1650,20 +1605,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
   box-shadow: inset 0 1px 0 var(--lip);
 }
 
-/* ── 테마 전환 ──────────────────────────────────────────── */
-/* 라이트와 다크를 즉시 뒤집으면 화면 전체 밝기가 한 프레임에 튄다. 눈이 아프고,
-   무엇이 바뀌었는지 따라가기도 어렵다. 토글이 눌린 동안에만 색을 이어 준다.
-   평소에는 이 규칙이 없으므로 첫 페인트와 스크롤에는 아무 비용도 들지 않는다. */
-:root[data-theme-anim] *,
-:root[data-theme-anim] *::before,
-:root[data-theme-anim] *::after {
-  transition:
-    background-color 220ms ease,
-    border-color 220ms ease,
-    color 220ms ease,
-    fill 220ms ease,
-    stroke 220ms ease !important;
-}
 
 /* ── 접근성: 세 가지 사용자 설정 ────────────────────────── */
 /* 앞 규칙들을 덮어야 하므로 파일 맨 끝에 둔다. */
@@ -1672,10 +1613,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
       배율은 걷고 투명도로만 누른 걸 알린다. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-
-  :root[data-theme-anim] *,
-  :root[data-theme-anim] *::before,
-  :root[data-theme-anim] *::after { transition: none !important; }
 
   .btn:active,
   .icon-btn:active,
@@ -1708,15 +1645,8 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
     --rule:      rgba(22, 24, 26, 0.45);
     --rule-soft: rgba(22, 24, 26, 0.3);
   }
-  :root[data-theme="dark"] {
-    --ink-2:     #E4E6EA;
-    --ink-3:     #B4BAC2;
-    --rule:      rgba(244, 245, 247, 0.5);
-    --rule-soft: rgba(244, 245, 247, 0.32);
-  }
   /* 강조색도 글자 대비 기준을 다시 넘겨 둔다 */
   :root { --clay-text: #14509E; }
-  :root[data-theme="dark"] { --clay-text: #9CC4FE; }
 
   .post-row { border-bottom-width: 1px; }
   .code-block, .prose figure img { border-width: 1px; }
@@ -1778,7 +1708,6 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
   --cb-bg: #23272F; --cb-line: rgba(255, 255, 255, 0.08); --cb-dim: #8B93A1;
   margin: 2rem 0; border: 0; border-radius: 14px; background: var(--cb-bg);
 }
-:root[data-theme="dark"] .code-block { --cb-bg: #171A20; box-shadow: inset 0 0 0 1px var(--cb-line); }
 .code-block__bar { height: 40px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--cb-line); }
 .code-block__lang { color: var(--cb-dim); }
 .code-block__copy {
@@ -1792,9 +1721,7 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
 .astro-code:not([data-lines]) .line { padding-left: 20px; }
 .astro-code[data-lines] .line::before { color: var(--cb-dim); }
 .astro-code,
-.astro-code span,
-:root[data-theme="dark"] .astro-code,
-:root[data-theme="dark"] .astro-code span {
+.astro-code span {
   color: var(--shiki-dark);
   font-style: var(--shiki-dark-font-style);
   font-weight: var(--shiki-dark-font-weight);
