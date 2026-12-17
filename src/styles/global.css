@@ -133,9 +133,7 @@ body {
    2배를 넘는 줄이 8% 다. 350px 칸(한 줄 19자, 띄어쓰기 3~6개)에서는 같은 여백을
    서너 개가 나눠 가지느라 평균 3.0배, 2배를 넘는 줄이 71%, 최대 10배까지 갔다.
    좁은 칸에서는 줄마다 구멍이 나므로 900px 이하는 왼쪽 정렬로 둔다.
-   text-justify 는 두지 않는다. inter-character 로 하면 자간이 대신 벌어져
-   띄어쓰기가 덜 늘지만(평균 1.5배 → 1.1배) 사파리가 이 속성을 모른다.
-   브라우저마다 조판이 갈리는 것보다 어디서나 같은 규칙인 편이 낫다.
+   (26.12.17) 양쪽 정렬을 끈다. 아래 블록 '본문 글줄' 참고.
    제목·표·코드·목차는 넣지 않는다. 끝을 맞추는 것은 읽어 내려가는 글의 일이다. */
 @media (min-width: 901px) {
   .post-lead, .prose p, .prose li {
@@ -631,7 +629,7 @@ mark { background: var(--mark); color: var(--ink); padding: 1px 3px; border-radi
 .prose li + li { margin-top: 8px; }
 .prose li::marker { color: var(--ink-3); }
 
-.prose strong { font-weight: 700; }
+.prose strong { font-weight: 600; } /* 단락 대부분에 볼드가 있어 700 이면 얼룩덜룩하다 */
 
 .prose blockquote {
   margin: 32px 0; padding: 2px 0 2px 20px;
@@ -1729,9 +1727,10 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
 }
 .astro-code ::selection { background: rgba(120, 160, 255, 0.35); }
 
-/* 글 안의 코드 낱말: 형광펜으로 그은 것처럼 노란 면 위에 놓는다 */
+/* 글 안의 코드 낱말: 옅은 회색 면. 노란 면(--mark)은 <mark> 형광펜 강조에만 쓴다.
+   코드까지 노랗게 칠하면 강조한 문장과 코드 낱말이 구분되지 않았다. */
 .prose :not(pre) > code {
-  background: var(--mark); color: var(--ink); border-radius: 4px; padding: 2px 5px;
+  background: var(--sunk); color: var(--ink); border-radius: 4px; padding: 2px 5px;
   font-size: 0.84em; font-weight: 500;
 }
 .prose a > code { color: inherit; }
@@ -1786,8 +1785,8 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
   content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px;
   border-radius: 3px; background: var(--clay);
 }
-/* 표 안의 코드 낱말은 칸마다 반복되므로 노란 면 대신 옅은 회색 면으로 둔다 */
-.prose table :not(pre) > code { background: var(--sunk); font-weight: 400; }
+/* 표 안의 코드 낱말은 칸마다 반복되므로 본문보다 가볍게 둔다 */
+.prose table :not(pre) > code { font-weight: 400; }
 
 
 /* ── 전체 글 목록: 큰 썸네일과 제목, 설명, 날짜 ───────────────────── */
@@ -1897,3 +1896,47 @@ main > .block:last-child { margin-bottom: clamp(5rem, 11vw, 9rem); }
 .post-shell > main { grid-column: 2; }
 .post-shell > .toc { grid-column: 3; display: none; width: 14rem; padding-left: 2rem; }
 @media (min-width: 88.5rem) { .post-shell > .toc { display: flex; } }
+
+/* ── 목차: 화면 오른쪽 끝에 붙이고, 스크롤 없이 한 화면에 들어가게 ─────── */
+/* 칸 안에서 오른쪽 끝(justify-self: end)에 세우고, 칸의 오른쪽 여백은 글 칸의
+   좌우 여백(--post-pad)이 맡는다. 목차 안에는 스크롤을 두지 않는다. 대신 h2 는
+   늘 보이고 h3 은 지금 읽는 h2 아래의 것만 펼쳐서(TableOfContents.astro) 높이를
+   줄인다. 그래도 넘치는 아주 긴 목차는 스크롤바 없이 아래를 잘라 낸다. */
+.post-shell > .toc {
+  justify-self: end;
+  width: 14rem; padding-left: 1.5rem; /* 14rem 은 위 88.5rem 계산에 들어간 목차 칸 폭이다 */
+  max-height: calc(100vh - var(--header-h) - 4rem);
+  overflow: hidden;
+}
+.toc a { padding-block: 4px; }
+.toc a[data-depth="3"] { display: none; }
+.toc a[data-depth="3"][data-open] { display: block; }
+
+/* ── 본문 제목: h2 아래 구분선, 올리면 왼쪽에 '#' 과 밑줄 ─────────────── */
+/* 제목이 단락 사이에 묻혀 장이 어디서 바뀌는지 잘 보이지 않았다. h2 아래에 옅은 선을
+   두어 장을 나누고, 제목 글자는 자기 자리를 가리키는 링크(rehype-heading-anchor)로 만든다.
+   '#' 은 본문 왼쪽 여백에 매달아서 제목 글자의 시작 위치를 밀지 않는다. */
+.prose h2 { padding-bottom: 0.75rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.5rem; }
+.prose :is(h2, h3) { position: relative; }
+.prose .heading-anchor { color: inherit; font-weight: inherit; text-decoration: none; }
+.prose .heading-anchor::before {
+  content: "#"; position: absolute; right: 100%; padding-right: 0.35em;
+  color: var(--ink-3); font-weight: 600; opacity: 0; transition: opacity 140ms;
+}
+.prose :is(h2, h3):hover .heading-anchor::before,
+.prose .heading-anchor:focus-visible::before { opacity: 1; }
+.prose :is(h2, h3):hover .heading-anchor {
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em;
+}
+/* 터치 화면에서는 올리는 동작이 없고, 좁은 화면의 여백에 '#' 이 잘린다 */
+@media (hover: none), (max-width: 720px) { .prose .heading-anchor::before { display: none; } }
+
+/* ── 본문 글줄: 왼쪽 정렬, 줄간격과 자간을 조금 좁힌다 ─────────────── */
+/* 양쪽 정렬은 띄어쓰기를 벌려 줄이 늘어져 보였다. text-justify: inter-character 로
+   글자 사이에 나눠 보았지만, 긴 코드 낱말이 낀 줄에서는 '인 프 라 를' 처럼 한글이
+   한 자씩 벌어져 더 나빴다. 그래서 오른쪽 끝을 맞추지 않고 왼쪽 정렬로 둔다. */
+.post-lead, .prose p, .prose li { text-align: left; }
+/* 19px 본문에 줄간격 1.85(35px)는 줄 사이가 떠 보였다. 1.7(32px)로 좁히고, 자간도
+   -0.01em → -0.02em 로 당겨 글자가 덩어리로 읽히게 한다. 단락 사이(1.375rem)는 그대로다. */
+.prose { line-height: 1.7; }
+.post-lead, .prose p, .prose li { letter-spacing: -0.02em; }

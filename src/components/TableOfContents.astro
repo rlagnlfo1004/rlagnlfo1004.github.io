@@ -6,18 +6,25 @@ interface Props {
 }
 
 // h2·h3만 쓰고, 마크다운에서 넘어온 대괄호를 걷어냅니다.
+// 각 항목에 자기가 속한 h2 의 순번(section)을 붙여 둡니다. 목차가 스크롤 없이 화면에
+// 들어가도록 h3 은 지금 읽는 h2 아래의 것만 펼치는데, 그때 이 순번으로 묶습니다.
+let section = -1;
 const items = Astro.props.headings
   .filter((h) => h.depth === 2 || h.depth === 3)
-  .map((h) => ({
-    ...h,
-    text: h.text.replace(/^\s*\[(.+)\]\s*$/, "$1").trim(),
-  }));
+  .map((h) => {
+    if (h.depth === 2 || section < 0) section += 1;
+    return {
+      ...h,
+      section,
+      text: h.text.replace(/^\s*\[(.+)\]\s*$/, "$1").trim(),
+    };
+  });
 ---
 {items.length > 0 && (
   <nav class="toc" aria-label="목차">
     <span class="toc__label">목차</span>
     {items.map((h) => (
-      <a href={`#${h.slug}`} data-depth={h.depth} data-toc-link>{h.text}</a>
+      <a href={`#${h.slug}`} data-depth={h.depth} data-section={h.section} data-toc-link>{h.text}</a>
     ))}
   </nav>
 )}
@@ -29,11 +36,16 @@ const items = Astro.props.headings
       .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
       .filter((el): el is HTMLElement => !!el);
 
-    const mark = (id: string) =>
+    const mark = (id: string) => {
+      const active = links.find((a) => decodeURIComponent(a.hash.slice(1)) === id);
+      const section = active?.dataset.section;
       links.forEach((a) => {
-        if (decodeURIComponent(a.hash.slice(1)) === id) a.setAttribute("aria-current", "true");
+        if (a === active) a.setAttribute("aria-current", "true");
         else a.removeAttribute("aria-current");
+        // 지금 읽는 h2 아래의 h3 만 펼친다.
+        a.toggleAttribute("data-open", a.dataset.section === section);
       });
+    };
 
     // 지금 읽는 곳: 화면 위쪽 기준선을 이미 지나간 제목 가운데 마지막 것. 제목과 제목 사이를
     // 읽는 동안에도 표시가 유지되고, 맨 위에서는 첫 항목이 표시된다.
