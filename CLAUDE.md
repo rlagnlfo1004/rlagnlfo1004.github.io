@@ -7,19 +7,19 @@ Astro 5 기술 블로그. 글은 `src/content/posts/NN-slug.md`, 토큰과 조�
 
 ## 다이어그램
 
-이 블로그에서 그림은 **세 가지 방식**뿐이고, 셋 다 `global.css` 토큰을 읽어 다크 모드에서 같이 뒤집힙니다.
+이 블로그에서 그림은 **세 가지 방식**뿐이고, 셋 다 `global.css` 토큰을 읽습니다.
 
 | 방식 | 형태 | 언제 |
 |---|---|---|
-| **인라인 SVG** (기본) | `<svg class="diagram" viewBox="0 0 720 H" role="img" aria-label="…">` | 좌표를 직접 잡는 구조도·계층도·타임라인. 현재 67개 |
+| **인라인 SVG** (기본) | `<svg class="diagram" viewBox="0 0 720 H" role="img" aria-label="…">` | 좌표를 직접 잡는 구조도·계층도·타임라인 |
 | **mermaid** | `<figure class="mermaid-figure"><pre class="mermaid-src">…</pre></figure>` | 노드가 많고 자동 배치가 나은 flowchart·sequence. 그림 위 '이미지 복사 / 코드 복사'와 확대가 붙습니다 |
 | ~~정적 파일~~ | `src/assets/diagrams/*.{svg,png}` | **쓰지 않습니다.** 참조 없는 옛 잔재라 여기에 새로 넣지 마세요 |
 
-### 인라인 SVG 규칙 (기존 67개가 지키는 것)
+### 인라인 SVG 규칙 (기존 그림이 지키는 것)
 
 - `viewBox="0 0 720 H"` — 폭은 **항상 720**. `--read: 51.25rem` 칸에서 거의 1:1로 렌더됩니다.
   가로로 긴 그림은 `<div class="diagram-scroll" style="--diagram-min-w: 900px">` 로 감쌉니다.
-- **모든 색은 `var(--토큰, #폴백)`.** 리터럴 hex 하나가 다크 모드에서 밝은 덩어리로 뜹니다.
+- **모든 색은 `var(--토큰, #폴백)`.** 리터럴 hex 는 `global.css` 토큰이 바뀌어도 따라 바뀌지 않습니다.
   폴백은 **`global.css` 에서 읽어옵니다.** 옛 글 일부에 리디자인 전 따뜻한 값(`#BF5F3B`, `#221F1B`)이
   남아 있는데 그건 낡은 값이라 복사하면 안 됩니다.
 - `font-family` 는 **쓰지 않습니다.** `.prose .diagram text` 가 이미 `var(--font-sans)` 로 못 박아 둡니다.
@@ -79,7 +79,7 @@ npm run diagram:profile save     # 홈 → 저장소. /diagram-design:profile up
    - 리터럴 hex → `var(--토큰, #폴백)` (매핑은 프로필의 *Semantic roles* 표)
    - `font-family` 속성 제거 (mono 칸만 `var(--font-mono)`)
    - `<style>`·`<link>`·바깥 HTML 래퍼·배경 `<rect>` 제거 — 그림은 글 바탕에 투명하게 얹힙니다
-4. `npx astro build` 로 확인하고, **라이트/다크 둘 다** 눈으로 봅니다.
+4. `npx astro build` 로 확인하고 눈으로 봅니다.
 
 노드가 10개를 넘거나 자동 배치가 나아 보이면 인라인 SVG 를 고집하지 말고 mermaid 로 갑니다.
 `src/scripts/mermaid.ts` 가 `accent`/`soft`/`neutral`/`mute`/`warn` classDef 를 토큰에서 만들어 줍니다

@@ -51,7 +51,7 @@ src/
 ## 본문에 다이어그램 넣기
 
 `<svg class="diagram">` 을 마크다운 본문에 그대로 씁니다. 인라인이어야 `var(--clay)` 같은
-테마 토큰을 상속받아 다크 모드에서 같이 뒤집힙니다.
+테마 토큰을 상속받습니다.
 
 **SVG 안에 빈 줄을 넣으면 안 됩니다.** 마크다운은 빈 줄에서 HTML 블록을 끊기 때문에,
 빈 줄 아래의 도형들이 `<svg>` 밖으로 밀려나 `<p>` 안의 텍스트로 렌더링됩니다. 제목 한 줄만
@@ -80,9 +80,8 @@ PY
 사이트 이름과 한 줄 설명은 `src/consts.ts` 한 곳에 있습니다. 탭 제목은 여기 값 뒤에
 페이지 이름을 붙여 만들기 때문에, 페이지에서는 `title="아카이브"` 처럼 페이지 이름만 넘깁니다.
 
-파비콘은 `public/favicon.svg` 가 원본입니다. 라이트와 다크 색을 한 파일에
-`prefers-color-scheme` 로 넣어뒀습니다 — 파비콘 링크는 테마별로 갈아끼울 수가 없습니다.
-색만 따로 필요하면 `src/assets/icons/favicon-light.svg`, `favicon-dark.svg` 를 보면 됩니다.
+파비콘은 `public/favicon.svg` 가 원본입니다.
+색만 따로 필요하면 `src/assets/icons/favicon-light.svg` 를 보면 됩니다.
 
 16px 에서는 막대 5개가 서로 붙어 뭉개지므로 4개로 줄인 `src/assets/icons/favicon-16.svg`
 를 씁니다.
@@ -111,7 +110,3 @@ sharp(light, { density: 512 }).resize(180, 180).png().toFile("public/apple-touch
   --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 \
   --virtual-time-budget=6000 --screenshot=public/og.png src/assets/og.html
 ```
-
-## 단축키
-
-`D` 키로 다크 모드와 라이트 모드를 전환합니다.
