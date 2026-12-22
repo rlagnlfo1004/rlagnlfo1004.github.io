@@ -9,8 +9,7 @@
 // 색을 어떻게 맞추나
 //  - 색은 전부 :root 의 CSS 토큰에서 실시간으로 읽는다. 손으로 짠 인라인 SVG 들이
 //    var(--clay) 를 상속받는 것과 같은 결을 지키려는 것이다.
-//  - mermaid 는 색을 SVG 에 구워버리므로 CSS 로는 테마가 안 바뀐다. data-theme 이
-//    바뀌면 토큰을 다시 읽어 통째로 다시 그린다.
+//  - mermaid 는 색을 SVG 에 구워버리므로, 그릴 때 토큰 값을 읽어 리터럴로 넘긴다.
 //
 // 왜 htmlLabels:false 인가
 //  - 라벨을 foreignObject(HTML) 대신 SVG <text> 로 그린다. foreignObject 가 있으면
@@ -33,7 +32,7 @@ async function boot(figs: HTMLElement[]) {
     const source = (src?.textContent ?? "")
       .replace(/^\n+/, "")
       .replace(/\s+$/, "");
-    // 원본 소스는 '코드 복사' 와 테마 재렌더에 다시 쓰므로 보관한다.
+    // 원본 소스는 '코드 복사' 에 다시 쓰므로 보관한다.
     fig.dataset.src = source;
     return { fig, source };
   });
@@ -42,16 +41,6 @@ async function boot(figs: HTMLElement[]) {
   items.forEach(({ fig }) => {
     mountTools(fig);
     enableZoom(fig);
-  });
-
-  // 테마 토글 → 색을 다시 읽어 다시 그린다. 연타를 대비해 살짝 뭉친다.
-  let t: ReturnType<typeof setTimeout>;
-  new MutationObserver(() => {
-    clearTimeout(t);
-    t = setTimeout(() => void drawAll(mermaid, items), 60);
-  }).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
   });
 }
 
@@ -116,10 +105,8 @@ async function drawAll(mermaid: typeof import("mermaid").default, items: Item[])
 function palette() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n: string) => cs.getPropertyValue(n).trim();
-  const dark = document.documentElement.dataset.theme === "dark";
   return {
-    dark,
-    bg: v("--bg") || (dark ? "#0E1013" : "#FFFFFF"),
+    bg: v("--bg") || "#FFFFFF",
     surface: v("--surface"),
     sunk: v("--sunk"),
     ink: v("--ink"),
@@ -128,15 +115,15 @@ function palette() {
     clay: v("--clay"),
     clayText: v("--clay-text"),
     claySoft: v("--clay-soft"),
-    // 경고(락·undo 누적·데드락)만 쓰는 절제된 로즈. 토큰엔 없어 여기서 라이트/다크를 짝짓는다.
-    warn: dark ? "#F1787B" : "#D93D42",
-    warnSoft: dark ? "#2A1719" : "#FBECEC",
-    warnText: dark ? "#F59A9C" : "#C5282D",
+    // 경고(락·undo 누적·데드락)만 쓰는 절제된 로즈. 토큰엔 없어 여기서 정한다.
+    warn: "#D93D42",
+    warnSoft: "#FBECEC",
+    warnText: "#C5282D",
   };
 }
 
 // classDef 는 색을 리터럴로 요구하므로, 토큰에서 읽은 색을 소스 끝에 붙인다.
-// 본문 소스는 :::accent 같은 클래스 이름만 쓰고 색은 모른다 → 테마가 여기서 갈린다.
+// 본문 소스는 :::accent 같은 클래스 이름만 쓰고 색은 모른다 → 색이 여기서 정해진다.
 function withClassDefs(source: string, p: Palette) {
   if (!/^\s*(flowchart|graph)\b/.test(source)) return source; // 시퀀스 등은 themeVariables 로만
   const defs = [
@@ -263,8 +250,7 @@ function enableZoom(fig: HTMLElement) {
   const canvas = fig.querySelector<HTMLElement>(".mermaid-canvas");
   if (!canvas) return;
   canvas.classList.add("is-zoomable");
-  // 테마 토글 때 drawAll 이 canvas 안의 svg 를 새로 갈아끼운다. 참조를 잡아 두면
-  // 낡은(토글 전) 그림이 뜨므로, 누를 때마다 현재 svg 를 다시 찾는다.
+  // 누를 때마다 canvas 안의 현재 svg 를 찾는다.
   canvas.addEventListener("click", () => {
     const svgEl = canvas.querySelector("svg");
     if (svgEl) openLightbox(svgEl as SVGSVGElement);
