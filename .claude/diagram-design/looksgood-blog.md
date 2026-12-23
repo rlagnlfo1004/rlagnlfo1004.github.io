@@ -10,9 +10,9 @@ notes: Astro blog. Diagrams ship as inline SVG in markdown and read colors from 
 
 **The single source of truth for colors, typography, and tokens.** Every diagram draws from this — not from hex values inlined in other reference files.
 
-This skin is not a standalone palette. It is a **mirror of `src/styles/global.css`** in the `blog-site` repo (`rlagnlfo1004.github.io` / it.looksgood2.me). The blog renders diagrams as **inline SVG inside markdown**, so the SVG inherits the page's CSS custom properties and flips with the light/dark toggle for free.
+This skin is not a standalone palette. It is a **mirror of `src/styles/global.css`** in the `blog-site` repo (`rlagnlfo1004.github.io` / it.looksgood2.me). The blog renders diagrams as **inline SVG inside markdown**, so the SVG inherits the page's CSS custom properties. The blog is light-only: it has no dark theme and no theme toggle.
 
-**The hard rule of this skin: every paint attribute is `var(--token, #fallback)`.** The hex values in the tables below are only the fallback half. A baked hex turns into a bright slab in dark mode, which is exactly what the blog's inline-SVG convention exists to prevent.
+**The hard rule of this skin: every paint attribute is `var(--token, #fallback)`.** The hex values in the tables below are only the fallback half. A baked hex stops following `global.css` when a token changes, which is exactly what the blog's inline-SVG convention exists to prevent.
 
 ```svg
 <rect fill="var(--surface, #FAFAFB)" stroke="var(--rule, rgba(22,24,26,.09))" stroke-width="1"/>
@@ -51,7 +51,7 @@ Two extra roles this blog needs and the shipped schema does not name:
 
 ### Inversion rule (light → dark)
 
-There is nothing to invert by hand. `global.css` redefines every token under `:root[data-theme="dark"]`, so an SVG built out of `var()` flips itself. The dark column exists only so a fallback can be sanity-checked, and so a diagram exported to PNG can be re-rendered in the other theme.
+The blog has no dark theme: `global.css` defines the light tokens only, and nothing sets `data-theme`. Inline diagrams in posts use the light values. The dark columns in these tables stay only because the skill's profile schema has them, and so a standalone HTML/PNG export can be rendered dark.
 
 ### Series palette (multi-series chart types only)
 
@@ -73,7 +73,7 @@ Fills sit at `0.18` opacity light, `0.22` dark; strokes use the full color.
 
 ### Terminal skin (opt-in alternate)
 
-Unchanged from the shipped skin — it is a fixed, self-contained CLI-chrome palette, not part of this blog's tokens. Because it hard-codes its own darks, **a terminal-primitive figure does not flip with the theme toggle.** Use it only in a standalone HTML/PNG export (a social card), never as an inline `.diagram` in a post.
+Unchanged from the shipped skin — it is a fixed, self-contained CLI-chrome palette, not part of this blog's tokens. It hard-codes its own darks and **does not read the blog's tokens.** Use it only in a standalone HTML/PNG export (a social card), never as an inline `.diagram` in a post.
 
 | Token | Hex | Purpose |
 |---|---|---|
@@ -84,7 +84,7 @@ Unchanged from the shipped skin — it is a fixed, self-contained CLI-chrome pal
 | `terminal-ink` | `#f5f5f5` | Primary text, primary stroke |
 | `terminal-muted` | `#9a9a9a` | Secondary text, sublabels, ring stroke |
 | `terminal-soft` | `#5c5c5c` | Tertiary — inactive dots, spokes |
-| `terminal-accent` | `#4593FC` | The one accent — matches the blog's dark-mode `--clay` |
+| `terminal-accent` | `#4593FC` | The one accent — the dark-column `accent` value |
 | `terminal-accent-tint` | `rgba(69,147,252,0.12)` | Fill for accent-bordered boxes |
 
 ---
@@ -170,7 +170,7 @@ claude → /diagram-design:profile update looksgood-blog
 
 ### Constraints (don't break these)
 
-- **Every paint attribute is `var(--token, #fallback)`.** One bare hex and the figure breaks in dark mode. The only exceptions: `#FFFFFF` label text on a solid `accent` chip.
+- **Every paint attribute is `var(--token, #fallback)`.** One bare hex and the figure stops following `global.css`. The only exceptions: `#FFFFFF` label text on a solid `accent` chip.
 - **Fallbacks must match the current `global.css` values.** Some older posts still carry the pre-redesign warm fallbacks (`#BF5F3B`, `#221F1B`); those are stale. Do not copy fallbacks from a post — read them from `global.css`.
 - **`paper` is pure white and that is deliberate.** The shipped "paper is warm-neutral, not pure white" constraint is overridden here: the blog is `#FFFFFF` / `#0E1013`. Don't paint a background rect at all.
 - **One accent, and it has two values** (`--clay` fill/stroke, `--clay-text` text). Not two accents.
